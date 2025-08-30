@@ -1,0 +1,55 @@
+version: '3.8'
+
+services:
+  redis:
+    image: redis:7-alpine
+    container_name: rate-limiter-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    command: redis-server --appendonly yes
+    environment:
+      - REDIS_PASSWORD=
+    networks:
+      - rate-limiter-network
+
+  rate-limiter:
+    build: .
+    container_name: rate-limiter-service
+    ports:
+      - "5000:5000"
+    environment:
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+      - REDIS_DB=0
+      - FLASK_ENV=development
+      - DEFAULT_RATE_LIMIT=100
+      - DEFAULT_BURST_SIZE=200
+      - DEFAULT_REFILL_RATE=100
+    depends_on:
+      - redis
+    networks:
+      - rate-limiter-network
+    volumes:
+      - .:/app
+    command: python app.py
+
+  redis-commander:
+    image: rediscommander/redis-commander:latest
+    container_name: redis-commander
+    ports:
+      - "8081:8081"
+    environment:
+      - REDIS_HOSTS=local:redis:6379
+    depends_on:
+      - redis
+    networks:
+      - rate-limiter-network
+
+networks:
+  rate-limiter-network:
+    driver: bridge
+
+volumes:
+  redis_data:
